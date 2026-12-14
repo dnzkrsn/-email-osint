@@ -13,8 +13,29 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:700}pre{white-space:p
 @media(max-width:600px){form{flex-direction:column}button{width:100%}}
 </style></head>
 <body><main>
-<section class="hero"><h1>🔎 Email OSINT Pro</h1><div class="sub">Public-source intelligence for email addresses — no passwords or private-account access.</div>
-<form id="form"><input id="email" type="email" placeholder="person@example.com" required><button>Run full check</button></form></section>
+</section>
+
+<section class="card">
+    <div class="label">Username Intelligence</div>
+    <h2>Search public profiles</h2>
+    <p class="muted">
+        Check public profile pages across supported platforms.
+    </p>
+
+    <form id="usernameForm">
+        <input
+            id="usernameInput"
+            type="text"
+            placeholder="Enter a username"
+            maxlength="39"
+            required
+        >
+        <button id="usernameButton">Search username</button>
+    </form>
+
+    <div id="usernameOutput"></div>
+</section>
+
 <div id="output"></div>
 </main>
 <script>
