@@ -13,26 +13,29 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:700}pre{white-space:p
 @media(max-width:600px){form{flex-direction:column}button{width:100%}}
 </style></head>
 <body><main>
+<section class="hero">
+    <h1>🛡️ Dxe Safe Home</h1>
+    <div class="sub">Public-source intelligence for email addresses and usernames — no passwords or private-account access.</div>
+</section>
+
+<section class="card">
+    <div class="label">Email Intelligence</div>
+    <h2>Investigate an email address</h2>
+    <p class="muted">Check email format, domain records, public signals and reputation indicators.</p>
+    <form id="form">
+        <input id="email" type="email" placeholder="person@example.com" required>
+        <button type="submit">Run full check</button>
+    </form>
 </section>
 
 <section class="card">
     <div class="label">Username Intelligence</div>
     <h2>Search public profiles</h2>
-    <p class="muted">
-        Check public profile pages across supported platforms.
-    </p>
-
+    <p class="muted">Check whether public profile pages respond on supported platforms. Results do not prove account ownership.</p>
     <form id="usernameForm">
-        <input
-            id="usernameInput"
-            type="text"
-            placeholder="Enter a username"
-            maxlength="39"
-            required
-        >
-        <button id="usernameButton">Search username</button>
+        <input id="usernameInput" type="text" placeholder="Enter a username" maxlength="39" autocomplete="off" required>
+        <button id="usernameButton" type="submit">Search username</button>
     </form>
-
     <div id="usernameOutput"></div>
 </section>
 
@@ -42,6 +45,54 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:700}pre{white-space:p
 const form=document.getElementById("form"),out=document.getElementById("output");
 const esc=v=>String(v??"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const list=(a)=>a&&a.length?a.map(x=>`<span class="pill">${esc(typeof x==="string"?x:(x.host||JSON.stringify(x)))}</span>`).join(""):'<span class="muted">None found</span>';
+
+const usernameForm = document.getElementById("usernameForm");
+const usernameOutput = document.getElementById("usernameOutput");
+const usernameButton = document.getElementById("usernameButton");
+
+usernameForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = document.getElementById("usernameInput").value.trim();
+    if (!username) return;
+
+    usernameButton.disabled = true;
+    usernameButton.textContent = "Searching...";
+    usernameOutput.innerHTML = '<p class="muted">Checking public profile pages...</p>';
+
+    try {
+        const response = await fetch("/api/username-check?username=" + encodeURIComponent(username));
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Username search failed.");
+
+        const cards = data.results.map(item => {
+            let statusText = "Could not verify";
+            let statusClass = "muted";
+            if (item.status === "reachable") {
+                statusText = "Page responded — unverified";
+                statusClass = "ok";
+            } else if (item.status === "not_found") {
+                statusText = "404 response";
+                statusClass = "bad";
+            }
+
+            return '<div class="card">' +
+                '<div class="label">' + esc(item.platform) + '</div>' +
+                '<div class="value ' + statusClass + '">' + statusText + '</div>' +
+                '<div class="muted">HTTP: ' + esc(item.http_status ?? "Unknown") + '</div>' +
+                '<a class="pill" href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer">Open profile page</a>' +
+                '</div>';
+        }).join("");
+
+        usernameOutput.innerHTML = '<div class="grid" style="margin-top:20px">' + cards + '</div>' +
+            '<p class="muted">' + esc(data.note || "Profile reachability is not proof of account ownership.") + '</p>';
+    } catch (error) {
+        usernameOutput.innerHTML = '<p class="bad">' + esc(error.message) + '</p>';
+    } finally {
+        usernameButton.disabled = false;
+        usernameButton.textContent = "Search username";
+    }
+});
+
 async function runAI(d, button, report, errorBox) {
     button.disabled = true;
     button.textContent = "AI analyzing…";
