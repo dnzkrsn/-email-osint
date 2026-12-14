@@ -137,6 +137,74 @@ def risk_score(d,g,gh):
     label="Low" if score<20 else "Medium" if score<50 else "High"
     return {"score":min(100,score),"label":label,"reasons":reasons}
 
+USERNAME_PLATFORMS = {
+    "GitHub": "https://github.com/{}",
+    "GitLab": "https://gitlab.com/{}",
+    "Reddit": "https://www.reddit.com/user/{}/",
+    "Keybase": "https://keybase.io/{}"
+}
+
+
+def check_username_profiles(username):
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,39}", username):
+        return {"error": "Invalid username format"}
+
+    results = []
+
+    for platform, template in USERNAME_PLATFORMS.items():
+        url = template.format(urllib.parse.quote(username))
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "DxeSafeHome/2.0"}
+        )
+
+        try:
+            with urllib.request.urlopen(req, timeout=6) as response:
+                results.append({
+                    "platform": platform,
+                    "status": "reachable",
+                    "url": url,
+                    "http_status": response.status
+                })
+
+        except urllib.error.HTTPError as error:
+            status = "not_found" if error.code == 404 else "unknown"
+            results.append({
+                "platform": platform,
+                "status": status,
+                "url": url,
+                "http_status": error.code
+            })
+
+        except Exception:
+            results.append({
+                "platform": platform,
+                "status": "unknown",
+                "url": url,
+                "http_status": None
+            })
+
+    return {
+        "username": username,
+        "results": results,
+        "note": "Reachability is not proof of account ownership."
+    }
+
+
+@app.get("/api/username-check")
+def username_check():
+    username = (request.args.get("username") or "").strip()
+
+    if not username:
+        return jsonify({"error": "Username required"}), 400
+
+    result = check_username_profiles(username)
+
+    if "error" in result:
+        return jsonify(result), 400
+
+    return jsonify(result)
+
 @app.route("/")
 def index(): return render_template("index.html")
 
