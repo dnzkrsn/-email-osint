@@ -34,7 +34,7 @@
   position: sticky; top: 8px; z-index: 5;
   display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: center;
   padding: 18px 20px; border-radius: 18px;
-  background: rgba(14, 9, 26, 0.92); backdrop-filter: blur(10px);
+  background: rgb(14, 9, 26);
   border: 1px solid var(--ei-tone, var(--ei-line));
   box-shadow: 0 0 28px -10px var(--ei-tone, transparent);
 }
@@ -90,3 +90,45 @@
   .ei-row-item dd { grid-column: 2; }
   .ei-sec > summary small { display: none; }
 }
+
+/* ---------- bulk mode ---------- */
+#email-bulk {
+  --ei-card: var(--card, rgba(26, 17, 44, 0.85));
+  --ei-line: var(--border, rgba(139, 92, 246, 0.28));
+  --ei-accent: var(--accent, #a855f7);
+  --ei-text: var(--text, #ece8f7);
+  --ei-muted: var(--muted, #9a93b3);
+  --ei-ok: #34d399; --ei-warn: #fbbf24; --ei-bad: #f87171; --ei-info: #a78bfa;
+}
+#email-bulk textarea {
+  width: 100%; min-height: 150px; box-sizing: border-box; resize: vertical;
+  font: inherit; color: var(--ei-text); background: rgba(8, 5, 16, 0.8);
+  border: 1px solid var(--ei-line); border-radius: 14px; padding: 14px 16px;
+}
+#email-bulk textarea:focus-visible { outline: 2px solid var(--ei-accent); outline-offset: 2px; }
+#email-bulk .ei-bulk-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+#email-bulk .ei-bulk-tools label.ei-opt { margin: 0; }
+#email-bulk [hidden] { display: none !important; }
+#eb-note { color: var(--ei-muted); font-size: 0.88rem; margin: 10px 0 0; min-height: 1.2em; }
+#eb-progress p { color: var(--ei-muted); font-size: 0.85rem; margin: 6px 0 0; }
+#eb-progress { margin-top: 14px; }
+#eb-progress:empty { display: none; }
+#eb-table { margin-top: 16px; }
+.ei-table-wrap { overflow-x: auto; border: 1px solid var(--ei-line); border-radius: 14px; }
+.ei-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+.ei-table th, .ei-table td { text-align: left; padding: 12px 14px; border-top: 1px solid rgba(255, 255, 255, 0.06); vertical-align: top; }
+.ei-table thead th { border-top: 0; color: var(--ei-muted); font-weight: 600; font-size: 0.85rem; }
+.ei-table td:first-child { word-break: break-all; }
+.ei-flagcell { color: var(--ei-muted); font-size: 0.88rem; }
+.ei-dim { color: var(--ei-muted); }
+.ei-num { font-weight: 800; font-size: 1.15rem; }
+.ei-ok-text { color: var(--ei-ok); } .ei-warn-text { color: var(--ei-warn); } .ei-bad-text { color: var(--ei-bad); }
+.ei-sort { background: none; border: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.ei-sort:hover { color: var(--ei-accent); }
+#eb-detail { margin-top: 20px; display: grid; gap: 12px; }
+.ei-detail-h { margin: 0; font-size: 1.1rem; }
+#email-bulk .ei-hist { background: transparent; border: 1px solid var(--ei-line); color: var(--ei-text); border-radius: 999px; padding: 4px 12px; font-size: 0.85rem; cursor: pointer; }
+#email-bulk .ei-hist:hover { border-color: var(--ei-accent); }
+/* report view inside the bulk section reuses the same classes */
+#email-bulk .ei-sec { border: 1px solid var(--ei-line); border-radius: 14px; background: var(--ei-card); }
+#email-bulk .ei-summary { top: 8px; }
