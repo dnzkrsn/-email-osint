@@ -167,68 +167,6 @@ def check_username_profiles(username):
             "note":"Reachability is not proof of account ownership."}
 
 
-@app.get("/api/web-search")
-def web_search():
-    query=(request.args.get("q") or "").strip()
-    if not query:
-        return jsonify({"error":"Enter a search query."}),400
-    if len(query)>300:
-        return jsonify({"error":"Search query must be 300 characters or fewer."}),400
-    encoded=urllib.parse.quote_plus(query)
-    return jsonify({
-        "query":query,
-        "providers":[
-            {"name":"DuckDuckGo","url":"https://html.duckduckgo.com/html/?q="+encoded,"description":"Privacy-focused public web search"},
-            {"name":"Google","url":"https://www.google.com/search?q="+encoded,"description":"Search indexed public web pages"},
-            {"name":"Bing","url":"https://www.bing.com/search?q="+encoded,"description":"Microsoft public web search"}
-        ],
-        "note":"These free links open search results directly on each provider. Dxe does not scrape or store search-engine result pages. Availability and ranking are controlled by each provider."
-    })
-
-
-@app.get("/api/username-check")
-def username_check():
-    username=(request.args.get("username") or "").strip()
-    if not username: return jsonify({"error":"Username required"}),400
-    result=check_username_profiles(username)
-    if "error" in result: return jsonify(result),400
-    return jsonify(result)
-
-@app.post("/api/header-analyze")
-def header_analyze():
-    raw=(request.get_json(silent=True) or {}).get("headers","")
-    if not isinstance(raw,str) or not raw.strip():
-        return jsonify({"error":"Paste email headers first."}),400
-    if len(raw)>50000:
-        return jsonify({"error":"Headers are too large. Maximum size is 50 KB."}),413
-    try:
-        msg=Parser().parsestr(raw, headersonly=True)
-        received=msg.get_all("Received",[])[:20]
-        auth=msg.get_all("Authentication-Results",[]) + msg.get_all("ARC-Authentication-Results",[])
-        fields={}
-        for key in ("From","To","Reply-To","Return-Path","Subject","Date","Message-ID"):
-            value=msg.get(key)
-            if value: fields[key]=str(value)[:1000]
-        auth_summary=[]
-        for item in auth[:10]:
-            safe=re.sub(r"(?i)(\b(?:smtp\.mailfrom|header\.from|header\.i)=)[^;\s]+",r"\1[redacted]",str(item))
-            auth_summary.append(safe[:2000])
-        return jsonify({
-            "success":True,
-            "headers":fields,
-            "received_hops":[str(x)[:2000] for x in received],
-            "authentication_results":auth_summary,
-            "counts":{"received_hops":len(received),"authentication_headers":len(auth)},
-            "notes":[
-                "Header values are supplied by the sender's mail path and may be forged.",
-                "SPF, DKIM and DMARC results are meaningful only when added by a trusted receiving mail server.",
-                "This tool does not identify the sender or prove account ownership."
-            ]
-        })
-    except Exception:
-        return jsonify({"error":"Could not parse these headers. Paste the raw message headers and try again."}),400
-
-
 def ip_intelligence(raw_ip):
     try:
         ip = ipaddress.ip_address(raw_ip)
