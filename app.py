@@ -5,6 +5,9 @@ import hashlib, re, socket, urllib.request, urllib.parse, urllib.error, json, ip
 
 app = Flask(__name__)
 
+from email_intel import email_bp
+app.register_blueprint(email_bp)
+
 DISPOSABLE_DOMAINS = {
     "10minutemail.com","guerrillamail.com","mailinator.com","tempmail.com",
     "temp-mail.org","yopmail.com","sharklasers.com","getnada.com",
