@@ -269,25 +269,31 @@ def breach_check():
     except EmailNotValidError as e:
         return jsonify({"error":str(e)}),400
 
-    # Read-only lookup against XposedOrNot's public breach-notification API.
-    # No passwords, hashes, or raw leaked datasets are requested or returned.
     url="https://api.xposedornot.com/v1/check-email/"+urllib.parse.quote(email,safe="")
     req=urllib.request.Request(url,headers={
-        "User-Agent":"DxeIntelligence/1.0",
+        "User-Agent":"Mozilla/5.0 (compatible; DxeIntelligence/1.0)",
         "Accept":"application/json"
     })
     try:
-        with urllib.request.urlopen(req,timeout=12) as response:
+        with urllib.request.urlopen(req,timeout=15) as response:
             data=json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code==404:
             return jsonify({"email":email,"found":False,"breaches":[],"source":"XposedOrNot",
                             "source_url":"https://xposedornot.com/","note":"No match was returned by this source. This does not prove the address has never been exposed."})
         if e.code==429:
-            return jsonify({"error":"The breach-check provider rate limit was reached. Please try again later."}),429
-        return jsonify({"error":"The breach-check provider could not complete the lookup."}),502
-    except Exception:
-        return jsonify({"error":"The breach-check provider is temporarily unavailable."}),502
+            retry=e.headers.get("Retry-After")
+            return jsonify({"error":"XposedOrNot rate limit reached. Try again later.",
+                            "provider_status":429,"retry_after":retry}),429
+        return jsonify({"error":"XposedOrNot returned an HTTP error.",
+                        "provider_status":e.code}),502
+    except urllib.error.URLError as e:
+        reason=getattr(e,"reason",None)
+        return jsonify({"error":"Dxe could not connect to XposedOrNot.",
+                        "provider_detail":str(reason)[:180]}),502
+    except Exception as e:
+        return jsonify({"error":"Unexpected breach-provider response.",
+                        "provider_detail":type(e).__name__+": "+str(e)[:140]}),502
 
     raw_breaches=data.get("breaches") or data.get("exposedBreaches") or []
     names=[]
@@ -302,11 +308,9 @@ def breach_check():
                 if name: names.append(str(name))
     names=list(dict.fromkeys(names))
     return jsonify({
-        "email":email,
-        "found":bool(names),
+        "email":email,"found":bool(names),
         "breaches":[{"name":name} for name in names],
-        "source":"XposedOrNot",
-        "source_url":"https://xposedornot.com/",
+        "source":"XposedOrNot","source_url":"https://xposedornot.com/",
         "note":"Results reflect this provider's indexed breach corpus, not every breach ever recorded. A match does not mean the account is currently compromised. No passwords or raw leaked records are displayed."
     })
 
