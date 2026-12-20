@@ -1,14 +1,14 @@
 /* Email Intelligence. Uses your own CSS variables if they exist, else these fallbacks. */
 #email-intel {
-  --ei-card: var(--card, rgba(26, 17, 44, 0.85));
-  --ei-line: var(--border, rgba(139, 92, 246, 0.28));
-  --ei-accent: var(--accent, #a855f7);
+  --ei-card: var(--card, rgba(24, 27, 31, 0.94));
+  --ei-line: var(--border, rgba(190, 197, 206, 0.24));
+  --ei-accent: var(--accent, #BFC5CE);
   --ei-text: var(--text, #ece8f7);
-  --ei-muted: var(--muted, #9a93b3);
+  --ei-muted: var(--muted, #A5AAB2);
   --ei-ok: #34d399;
   --ei-warn: #fbbf24;
   --ei-bad: #f87171;
-  --ei-info: #a78bfa;
+  --ei-info: #C7CCD2;
 }
 
 #email-intel .ei-row { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -34,7 +34,7 @@
   position: sticky; top: 8px; z-index: 5;
   display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: center;
   padding: 18px 20px; border-radius: 18px;
-  background: rgb(14, 9, 26);
+  background: rgb(17, 19, 22);
   border: 1px solid var(--ei-tone, var(--ei-line));
   box-shadow: 0 0 28px -10px var(--ei-tone, transparent);
 }
@@ -78,7 +78,7 @@
 .ei-error { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--ei-bad); color: var(--ei-bad); background: rgba(248, 113, 113, 0.08); }
 
 /* loading skeletons */
-.ei-skel { height: 56px; border-radius: 14px; background: linear-gradient(100deg, rgba(139, 92, 246, 0.06) 30%, rgba(139, 92, 246, 0.16) 50%, rgba(139, 92, 246, 0.06) 70%); background-size: 200% 100%; animation: ei-shimmer 1.4s linear infinite; }
+.ei-skel { height: 56px; border-radius: 14px; background: linear-gradient(100deg, rgba(190, 197, 206, 0.06) 30%, rgba(190, 197, 206, 0.16) 50%, rgba(190, 197, 206, 0.06) 70%); background-size: 200% 100%; animation: ei-shimmer 1.4s linear infinite; }
 .ei-skel-sum { height: 120px; }
 @keyframes ei-shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .ei-skel { animation: none; } }
@@ -93,12 +93,12 @@
 
 /* ---------- bulk mode ---------- */
 #email-bulk {
-  --ei-card: var(--card, rgba(26, 17, 44, 0.85));
-  --ei-line: var(--border, rgba(139, 92, 246, 0.28));
-  --ei-accent: var(--accent, #a855f7);
+  --ei-card: var(--card, rgba(24, 27, 31, 0.94));
+  --ei-line: var(--border, rgba(190, 197, 206, 0.24));
+  --ei-accent: var(--accent, #BFC5CE);
   --ei-text: var(--text, #ece8f7);
-  --ei-muted: var(--muted, #9a93b3);
-  --ei-ok: #34d399; --ei-warn: #fbbf24; --ei-bad: #f87171; --ei-info: #a78bfa;
+  --ei-muted: var(--muted, #A5AAB2);
+  --ei-ok: #34d399; --ei-warn: #fbbf24; --ei-bad: #f87171; --ei-info: #C7CCD2;
 }
 #email-bulk textarea {
   width: 100%; min-height: 150px; box-sizing: border-box; resize: vertical;
