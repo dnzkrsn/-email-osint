@@ -93,7 +93,7 @@ $("email-form").addEventListener("submit",async e=>{
    <div class="card"><div class="label">DNS security records</div><div class="value">MX</div>${pills(dom.mx)}<div class="value">SPF</div>${pills(dom.spf)}<div class="value">DMARC</div>${pills(dom.dmarc)}<div class="value">A records</div>${pills(dom.a)}<div class="value">AAAA records</div>${pills(dom.aaaa)}</div>
    <div class="card"><div class="label">Domain registration</div><div class="grid"><div><div class="label">Registrar</div><div class="value">${esc((rd.registrar||[]).join(", ")||"Unknown")}</div></div><div><div class="label">Registration event</div><div class="value">${esc(rd.events?.registration||"Unknown")}</div></div><div><div class="label">Domain status</div><div class="value">${esc((rd.status||[]).join(", ")||"Unknown")}</div></div></div></div>
    <div class="card"><div class="label">Public GitHub search</div><div class="value">${esc(gh.total_count||0)} result(s)</div>${users}</div>
-   <div class="card"><div class="label">Public search shortcuts</div>${searches}<div class="label" style="margin-top:18px">Username shortcuts</div>${social}</div>
+   <div class="card"><div class="label">Public search shortcuts</div>${searches}<div class="label" style="margin-top:18px">Username shortcuts</div>${socials}</div>
    <div class="card"><details><summary>Raw JSON evidence</summary><pre>${esc(JSON.stringify(d,null,2))}</pre></details></div>
    <p class="hint">Public-source results are incomplete. A missing result does not mean an account does not exist; a match does not prove identity.</p>`);
  }catch(err){show("email-output",errorCard(err.message))}
