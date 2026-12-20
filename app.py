@@ -1,7 +1,7 @@
 from flask import Flask, request, jsonify, render_template
 from email_validator import validate_email, EmailNotValidError
 from email.parser import Parser
-import hashlib, re, socket, urllib.request, urllib.parse, urllib.error, json
+import hashlib, re, socket, urllib.request, urllib.parse, urllib.error, json, ipaddress
 
 app = Flask(__name__)
 
@@ -204,6 +204,75 @@ def header_analyze():
         })
     except Exception:
         return jsonify({"error":"Could not parse these headers. Paste the raw message headers and try again."}),400
+
+
+def ip_intelligence(raw_ip):
+    try:
+        ip = ipaddress.ip_address(raw_ip)
+    except ValueError:
+        return {"error":"Enter a valid IPv4 or IPv6 address."}, 400
+    if not ip.is_global:
+        return {"error":"For safety, only public internet IP addresses can be checked."}, 400
+
+    result = {"ip":str(ip), "version":ip.version, "geolocation":None, "rdap":None}
+    # Approximate IP geolocation and network information; never an exact-device location.
+    try:
+        url = "https://ipwho.is/" + urllib.parse.quote(str(ip))
+        req = urllib.request.Request(url, headers={"User-Agent":"DxeIntelligence/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as response:
+            data = json.loads(response.read().decode())
+        if data.get("success"):
+            conn = data.get("connection") or {}
+            tz = data.get("timezone") or {}
+            result["geolocation"] = {
+                "city":data.get("city"), "region":data.get("region"),
+                "country":data.get("country"), "country_code":data.get("country_code"),
+                "latitude":data.get("latitude"), "longitude":data.get("longitude"),
+                "timezone":tz.get("id"), "isp":conn.get("isp"),
+                "organization":conn.get("org"), "asn":conn.get("asn"),
+                "security":data.get("security") or {}
+            }
+        else:
+            result["geolocation_error"] = data.get("message","Lookup unavailable")
+    except Exception:
+        result["geolocation_error"] = "Geolocation provider unavailable."
+
+    try:
+        url = "https://rdap.org/ip/" + urllib.parse.quote(str(ip))
+        req = urllib.request.Request(url, headers={"User-Agent":"DxeIntelligence/1.0","Accept":"application/rdap+json"})
+        with urllib.request.urlopen(req, timeout=8) as response:
+            data = json.loads(response.read().decode())
+        entities = []
+        for ent in data.get("entities",[]):
+            roles = ent.get("roles",[])
+            if any(role in roles for role in ("registrant","administrative","technical")):
+                entities.extend([v[3] for v in ent.get("vcardArray",[None,[]])[1] if v and len(v)>3 and v[0]=="fn"])
+        result["rdap"] = {
+            "name":data.get("name"), "handle":data.get("handle"),
+            "start_address":data.get("startAddress"), "end_address":data.get("endAddress"),
+            "country":data.get("country"), "status":data.get("status",[]),
+            "entities":entities[:5]
+        }
+    except Exception:
+        result["rdap_error"] = "IP registration data unavailable."
+    result["note"] = "IP geolocation is approximate and may identify a network provider or gateway, not a person's physical location."
+    return result, 200
+
+@app.get("/api/ip-check")
+def ip_check():
+    raw=(request.args.get("ip") or "").strip()
+    if not raw: return jsonify({"error":"IP address required"}),400
+    result,status=ip_intelligence(raw)
+    return jsonify(result),status
+
+@app.get("/api/domain-check")
+def domain_check():
+    raw=(request.args.get("domain") or "").strip().lower().rstrip(".")
+    if not raw: return jsonify({"error":"Domain required"}),400
+    if len(raw)>253 or not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",raw):
+        return jsonify({"error":"Enter a valid domain name, without https:// or a page path."}),400
+    return jsonify({"domain":check_domain(raw),"rdap":rdap_domain(raw),
+                    "note":"DNS and registration data describe the domain, not the identity or trustworthiness of its owner."})
 
 @app.route("/")
 def index(): return render_template("index.html")
