@@ -24,18 +24,25 @@ button{border:1px solid #c084fc;border-radius:12px;background:linear-gradient(11
 <body><div class="app-shell"><aside class="sidebar">
 <div class="brand"><span class="brand-mark">DXE</span><span>DXE<br>INTELLIGENCE</span></div>
 <div class="nav-label">Workspace</div><nav>
-<a class="active" href="#top">⌂　Dashboard</a><a href="#email-tool">✉　Email Intelligence</a><a href="#username-tool">◎　Username Search</a><a href="#domain-tool">◉　Domain Lookup</a><a href="#ip-tool">⌖　IP Intelligence</a><a href="#header-tool">▤　Header Analyzer</a></nav>
+<a class="active" href="#top">⌂　Dashboard</a><a href="#email-tool">✉　Email Intelligence</a><a href="#breach-tool">⚠　Breach Intelligence</a><a href="#username-tool">◎　Username Search</a><a href="#domain-tool">◉　Domain Lookup</a><a href="#ip-tool">⌖　IP Intelligence</a><a href="#header-tool">▤　Header Analyzer</a></nav>
 <div class="nav-label">Platform</div><a class="side-link" href="#tools">▣　Investigation Tools</a>
 <div class="sidebar-foot"><b>✦　Dxe Intelligence</b><span>Public-source OSINT platform</span></div></aside>
 <div class="workspace"><header class="topbar"><div class="top-search">⌕　 Quick search across email, username, domain and IP tools</div></header>
 <main id="top"><div class="hero"><div><div class="eyebrow">OSINT PLATFORM　/　OVERVIEW</div><h1>Intelligence <span>Dashboard</span></h1><p class="sub">Public-source analysis. Clear signals. One workspace.</p></div></div>
-<div class="module-strip" id="tools"><div class="module-chip"><strong>✉　Email</strong><span>Address intelligence</span></div><div class="module-chip"><strong>◎　Username</strong><span>Public profile checks</span></div><div class="module-chip"><strong>◉　Domain</strong><span>DNS & registration</span></div><div class="module-chip"><strong>⌖　IP</strong><span>Network intelligence</span></div><div class="module-chip"><strong>▤　Headers</strong><span>Mail route analysis</span></div></div>
+<div class="module-strip" id="tools"><div class="module-chip"><strong>✉　Email</strong><span>Address intelligence</span></div><div class="module-chip"><strong>◎　Username</strong><span>Public profile checks</span></div><div class="module-chip"><strong>⚠　Breaches</strong><span>Known exposure checks</span></div><div class="module-chip"><strong>◉　Domain</strong><span>DNS & registration</span></div><div class="module-chip"><strong>⌖　IP</strong><span>Network intelligence</span></div><div class="module-chip"><strong>▤　Headers</strong><span>Mail route analysis</span></div></div>
 
 
 <section class="card" id="email-tool">
 <h2>Email investigation</h2><p class="hint">Check syntax, provider, DNS records, domain registration and public profile signals.</p>
 <form id="email-form"><input id="email" type="email" placeholder="person@example.com" required><button>Run email check</button></form>
 <div id="email-output" aria-live="polite"></div>
+</section>
+
+<section class="card" id="breach-tool">
+<h2>Breach intelligence</h2>
+<p class="hint">Check whether an email appears in XposedOrNot's indexed breach notifications. Your email is sent to that provider for the lookup. No passwords or raw leaked records are displayed.</p>
+<form id="breach-form"><input id="breach-email" type="email" placeholder="person@example.com" required><button>Check known breaches</button></form>
+<div id="breach-output" aria-live="polite"></div>
 </section>
 
 <section class="card" id="username-tool">
@@ -97,6 +104,23 @@ $("email-form").addEventListener("submit",async e=>{
    <div class="card"><details><summary>Raw JSON evidence</summary><pre>${esc(JSON.stringify(d,null,2))}</pre></details></div>
    <p class="hint">Public-source results are incomplete. A missing result does not mean an account does not exist; a match does not prove identity.</p>`);
  }catch(err){show("email-output",errorCard(err.message))}
+});
+
+$("breach-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=e.currentTarget.querySelector("button");
+ button.disabled=true;
+ show("breach-output",'<div class="status">Checking known breach notifications…</div>');
+ try{
+  const r=await fetch("/api/breach-check?email="+encodeURIComponent($("breach-email").value.trim()));
+  const d=await r.json();
+  if(!r.ok)throw Error(d.error||"Breach lookup failed");
+  const list=(d.breaches||[]).map((b,i)=>'<div class="module-chip"><strong>'+esc(b.name)+'</strong><span>Listed breach '+(i+1)+'</span></div>').join("");
+  show("breach-output",'<div class="card"><div class="grid"><div><div class="label">Email checked</div><div class="value">'+esc(d.email)+'</div></div><div><div class="label">Known matches</div><div class="score">'+(d.breaches||[]).length+'</div></div><div><div class="label">Lookup source</div><div class="value">'+esc(d.source)+'</div></div></div></div>'+
+   (d.found?'<div class="grid">'+list+'</div>':'<div class="status ok">No matching breach was returned by this source.</div>')+
+   '<p class="hint">'+esc(d.note||"")+'</p><p class="hint">Source: <a href="'+esc(d.source_url)+'" target="_blank" rel="noopener">XposedOrNot</a></p>');
+ }catch(err){show("breach-output",errorCard(err.message))}
+ finally{button.disabled=false}
 });
 
 $("username-form").addEventListener("submit",async e=>{
