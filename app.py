@@ -1,7 +1,7 @@
 from flask import Flask, request, jsonify, render_template
 from email_validator import validate_email, EmailNotValidError
 from email.parser import Parser
-import hashlib, re, socket, urllib.request, urllib.parse, urllib.error, json, ipaddress
+import hashlib, re, socket, urllib.request, urllib.parse, urllib.error, json, ipaddress, os
 
 app = Flask(__name__)
 
@@ -162,6 +162,53 @@ def check_username_profiles(username):
             results.append({"platform":platform,"status":"unknown","url":url,"http_status":None})
     return {"username":username,"results":results,
             "note":"Reachability is not proof of account ownership."}
+
+
+@app.get("/api/web-search")
+def web_search():
+    query=(request.args.get("q") or "").strip()
+    if not query:
+        return jsonify({"error":"Enter a search query."}),400
+    if len(query)>300:
+        return jsonify({"error":"Search query must be 300 characters or fewer."}),400
+    api_key=os.environ.get("BRAVE_API_KEY")
+    if not api_key:
+        return jsonify({"error":"Live search is not configured yet. Add BRAVE_API_KEY in Render Environment."}),503
+    params=urllib.parse.urlencode({"q":query,"count":5,"country":"DE","search_lang":"en"})
+    url="https://api.search.brave.com/res/v1/web/search?"+params
+    req=urllib.request.Request(url,headers={
+        "Accept":"application/json",
+        "X-Subscription-Token":api_key,
+        "User-Agent":"DxeIntelligence/1.0"
+    })
+    try:
+        with urllib.request.urlopen(req,timeout=15) as response:
+            data=json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code==429:
+            return jsonify({"error":"Search provider rate limit or credit limit reached. Check your Brave Search API plan."}),429
+        if e.code in (401,403):
+            return jsonify({"error":"Brave Search rejected the API key or the key is not enabled for Web Search."}),502
+        return jsonify({"error":"Brave Search returned an HTTP error.","provider_status":e.code}),502
+    except Exception:
+        return jsonify({"error":"Could not connect to the live search provider. Try again shortly."}),502
+
+    web=(data.get("web") or {}).get("results") or []
+    results=[]
+    for item in web[:5]:
+        results.append({
+            "title":str(item.get("title") or "Untitled")[:300],
+            "url":item.get("url"),
+            "description":str(item.get("description") or "")[:900],
+            "age":item.get("age"),
+            "source":item.get("profile",{}).get("long_name") if isinstance(item.get("profile"),dict) else None
+        })
+    return jsonify({
+        "query":query,"results":results,"count":len(results),
+        "source":"Brave Search",
+        "note":"Live public web results. Search results can be incomplete or inaccurate; open the source pages to verify claims."
+    })
+
 
 @app.get("/api/username-check")
 def username_check():
