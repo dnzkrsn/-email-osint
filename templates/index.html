@@ -34,8 +34,8 @@ button{border:1px solid #c084fc;border-radius:12px;background:linear-gradient(11
 
 
 <section class="card" id="web-search-tool">
-<h2>Live web search</h2>
-<p class="hint">Search publicly indexed web pages and review source links. Do not enter passwords, private records, or sensitive personal information.</p>
+<h2>Free public web search</h2>
+<p class="hint">Search the public web for free using DuckDuckGo, Google or Bing. Results open on the provider's website; Dxe does not collect or store them.</p>
 <form id="web-search-form"><input id="web-search-query" maxlength="300" placeholder="Search the public web…" required><button>Search the web</button></form>
 <div id="web-search-output" aria-live="polite"></div>
 </section>
@@ -167,13 +167,13 @@ $("web-search-form").addEventListener("submit",async e=>{
  e.preventDefault();
  const button=e.currentTarget.querySelector("button");
  button.disabled=true;
- show("web-search-output",'<div class="status">Searching the live public web…</div>');
+ show("web-search-output",'<div class="status">Preparing free search links…</div>');
  try{
   const r=await fetch("/api/web-search?q="+encodeURIComponent($("web-search-query").value.trim()));
   const d=await r.json();
-  if(!r.ok)throw Error(d.error||"Web search failed");
-  const cards=(d.results||[]).map(x=>'<div class="card"><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><strong>'+esc(x.title)+'</strong></a><p class="hint">'+esc(x.description)+'</p><div class="label">'+esc(x.source||x.age||"Public web result")+'</div><a class="pill" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Open source ↗</a></div>').join("");
-  show("web-search-output",'<p class="hint">'+esc(d.count)+' results for “'+esc(d.query)+'” · '+esc(d.source)+'</p>'+(cards||'<div class="status">No results returned. Try a broader query.</div>')+'<p class="hint">'+esc(d.note||"")+'</p>');
+  if(!r.ok)throw Error(d.error||"Could not prepare search links");
+  const cards=(d.providers||[]).map(x=>'<div class="card"><strong>'+esc(x.name)+'</strong><p class="hint">'+esc(x.description)+'</p><a class="pill" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Search '+esc(x.name)+' ↗</a></div>').join("");
+  show("web-search-output",'<p class="hint">Choose a search provider for: “'+esc(d.query)+'”</p><div class="grid">'+cards+'</div><p class="hint">'+esc(d.note||"")+'</p>');
  }catch(err){show("web-search-output",errorCard(err.message))}
  finally{button.disabled=false}
 });
