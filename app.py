@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify, render_template
 from email_validator import validate_email, EmailNotValidError
+from email.parser import Parser
 import hashlib, re, socket, urllib.request, urllib.parse, urllib.error, json
 
 app = Flask(__name__)
@@ -144,66 +145,65 @@ USERNAME_PLATFORMS = {
     "Keybase": "https://keybase.io/{}"
 }
 
-
 def check_username_profiles(username):
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,39}", username):
         return {"error": "Invalid username format"}
-
     results = []
-
     for platform, template in USERNAME_PLATFORMS.items():
         url = template.format(urllib.parse.quote(username))
-        req = urllib.request.Request(
-            url,
-            headers={"User-Agent": "DxeSafeHome/2.0"}
-        )
-
+        req = urllib.request.Request(url, headers={"User-Agent":"DxeSafeHome/2.0"})
         try:
             with urllib.request.urlopen(req, timeout=6) as response:
-                results.append({
-                    "platform": platform,
-                    "status": "reachable",
-                    "url": url,
-                    "http_status": response.status
-                })
-
+                results.append({"platform":platform,"status":"reachable","url":url,"http_status":response.status})
         except urllib.error.HTTPError as error:
             status = "not_found" if error.code == 404 else "unknown"
-            results.append({
-                "platform": platform,
-                "status": status,
-                "url": url,
-                "http_status": error.code
-            })
-
+            results.append({"platform":platform,"status":status,"url":url,"http_status":error.code})
         except Exception:
-            results.append({
-                "platform": platform,
-                "status": "unknown",
-                "url": url,
-                "http_status": None
-            })
-
-    return {
-        "username": username,
-        "results": results,
-        "note": "Reachability is not proof of account ownership."
-    }
-
+            results.append({"platform":platform,"status":"unknown","url":url,"http_status":None})
+    return {"username":username,"results":results,
+            "note":"Reachability is not proof of account ownership."}
 
 @app.get("/api/username-check")
 def username_check():
-    username = (request.args.get("username") or "").strip()
-
-    if not username:
-        return jsonify({"error": "Username required"}), 400
-
-    result = check_username_profiles(username)
-
-    if "error" in result:
-        return jsonify(result), 400
-
+    username=(request.args.get("username") or "").strip()
+    if not username: return jsonify({"error":"Username required"}),400
+    result=check_username_profiles(username)
+    if "error" in result: return jsonify(result),400
     return jsonify(result)
+
+@app.post("/api/header-analyze")
+def header_analyze():
+    raw=(request.get_json(silent=True) or {}).get("headers","")
+    if not isinstance(raw,str) or not raw.strip():
+        return jsonify({"error":"Paste email headers first."}),400
+    if len(raw)>50000:
+        return jsonify({"error":"Headers are too large. Maximum size is 50 KB."}),413
+    try:
+        msg=Parser().parsestr(raw, headersonly=True)
+        received=msg.get_all("Received",[])[:20]
+        auth=msg.get_all("Authentication-Results",[]) + msg.get_all("ARC-Authentication-Results",[])
+        fields={}
+        for key in ("From","To","Reply-To","Return-Path","Subject","Date","Message-ID"):
+            value=msg.get(key)
+            if value: fields[key]=str(value)[:1000]
+        auth_summary=[]
+        for item in auth[:10]:
+            safe=re.sub(r"(?i)(\b(?:smtp\.mailfrom|header\.from|header\.i)=)[^;\s]+",r"\1[redacted]",str(item))
+            auth_summary.append(safe[:2000])
+        return jsonify({
+            "success":True,
+            "headers":fields,
+            "received_hops":[str(x)[:2000] for x in received],
+            "authentication_results":auth_summary,
+            "counts":{"received_hops":len(received),"authentication_headers":len(auth)},
+            "notes":[
+                "Header values are supplied by the sender's mail path and may be forged.",
+                "SPF, DKIM and DMARC results are meaningful only when added by a trusted receiving mail server.",
+                "This tool does not identify the sender or prove account ownership."
+            ]
+        })
+    except Exception:
+        return jsonify({"error":"Could not parse these headers. Paste the raw message headers and try again."}),400
 
 @app.route("/")
 def index(): return render_template("index.html")
@@ -230,139 +230,6 @@ def api_check():
                  "Only public information and public APIs are checked.",
                  "No passwords, private account data, credential stuffing, login bypasses, or private breach records are queried."]
     })
-
-# ==============================
-# AI INTELLIGENCE ANALYSIS
-# ==============================
-
-@app.post("/api/ai-analyze")
-def ai_analyze():
-    import os
-
-    try:
-        from openai import OpenAI
-    except ImportError:
-        return jsonify({
-            "success": False,
-            "error": "OpenAI package is not installed. Add openai to requirements.txt."
-        }), 500
-
-    api_key = os.environ.get("OPENAI_API_KEY")
-
-    if not api_key:
-        return jsonify({
-            "success": False,
-            "error": "OPENAI_API_KEY is not configured on the server."
-        }), 500
-
-    data = request.get_json(silent=True) or {}
-
-    if not data:
-        return jsonify({
-            "success": False,
-            "error": "No investigation data supplied."
-        }), 400
-
-    # Only analyze information already collected by this application.
-    allowed_data = {
-        "email": data.get("email"),
-        "valid": data.get("valid"),
-        "local_part": data.get("local_part"),
-        "domain": data.get("domain"),
-        "rdap": data.get("rdap"),
-        "name_hints": data.get("name_hints"),
-        "gravatar": data.get("gravatar"),
-        "github_public_search": data.get("github_public_search"),
-        "risk": data.get("risk"),
-        "public_search_links": data.get("public_search_links")
-    }
-
-    prompt = f"""
- You are an email-intelligence analysis assistant.
-
- Analyze ONLY the public-source investigation data supplied below.
-
- Your job is to:
- 1. Summarize the strongest findings.
- 2. Explain what each finding actually means.
- 3. Separate verified technical facts from unverified heuristics.
- 4. Identify potentially interesting signals.
- 5. Give an overall confidence level.
- 6. Suggest reasonable next PUBLIC-source checks.
- 7. Never claim that a person has been identified unless the supplied evidence
-    actually proves that.
- 8. Never invent names, phone numbers, addresses, passwords, private accounts,
-    credentials, IP addresses, or other information not present in the data.
-
- Return a concise professional investigation report.
-
- Structure your response with these sections:
-
- OVERALL ASSESSMENT
- KEY FINDINGS
- TECHNICAL ANALYSIS
- IDENTITY SIGNALS
- CONFIDENCE
- RECOMMENDED PUBLIC CHECKS
- IMPORTANT LIMITATIONS
-
- Investigation data:
-
- {json.dumps(allowed_data, indent=2, default=str)}
- """
-
-    try:
-        client = OpenAI(api_key=api_key)
-
-        response = client.responses.create(
-            model="gpt-5.4-mini",
-            input=prompt
-        )
-
-        analysis = getattr(response, "output_text", None)
-        if not analysis:
-            return jsonify({
-                "success": False,
-                "error": "OpenAI returned an empty analysis."
-            }), 502
-
-        return jsonify({
-            "success": True,
-            "analysis": analysis
-        })
-
-    except Exception as e:
-        status_code = getattr(e, "status_code", None)
-        error_type = getattr(e, "type", None)
-        print(
-            f"=== AI ANALYSIS ERROR === type={type(e).__name__} "
-            f"status={status_code or 'none'} code={error_type or 'none'}",
-            flush=True,
-        )
-
-        if status_code in (401, 403):
-            message = "OpenAI authentication failed. Check that OPENAI_API_KEY is valid."
-            http_status = 502
-        elif status_code == 429:
-            message = "OpenAI rate limit reached. Please wait a moment and try again."
-            http_status = 429
-        elif status_code == 404:
-            message = "The configured OpenAI model is unavailable. Please try again later."
-            http_status = 502
-        elif status_code == 400:
-            message = "OpenAI rejected the analysis request. Please try the check again."
-            http_status = 502
-        elif status_code and 500 <= status_code < 600:
-            message = "OpenAI is temporarily unavailable. Please try again later."
-            http_status = 502
-        else:
-            message = "AI analysis could not be completed. Please try again later."
-            http_status = 502
-
-        return jsonify({
-            "success": False,
-            "error": message
-        }), http_status
 
 if __name__=="__main__":
     app.run(host="0.0.0.0",port=5000,debug=False)
