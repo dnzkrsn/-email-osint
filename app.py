@@ -269,7 +269,7 @@ def ip_check():
 def domain_check():
     raw=(request.args.get("domain") or "").strip().lower().rstrip(".")
     if not raw: return jsonify({"error":"Domain required"}),400
-    if len(raw)>253 or not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}",raw):
+    if len(raw)>253 or not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",raw):
         return jsonify({"error":"Enter a valid domain name, without https:// or a page path."}),400
     return jsonify({"domain":check_domain(raw),"rdap":rdap_domain(raw),
                     "note":"DNS and registration data describe the domain, not the identity or trustworthiness of its owner."})
