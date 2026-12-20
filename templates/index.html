@@ -59,6 +59,27 @@ button{border:1px solid #c084fc;border-radius:12px;background:linear-gradient(11
   <div id="ei-report" aria-live="polite"></div>
 </section>
 
+<section id="email-bulk" class="card">
+  <h2>Bulk email check</h2>
+  <p>Paste up to 25 addresses, one per line, or upload a CSV or text file. Each address gets the same checks as a single search.</p>
+
+  <form id="eb-form" novalidate>
+    <textarea id="eb-input" placeholder="person@example.com&#10;another@example.org" spellcheck="false" autocapitalize="off" aria-label="Email addresses, one per line"></textarea>
+    <div class="ei-bulk-tools">
+      <button type="submit" id="eb-run">Run bulk check</button>
+      <button type="button" id="eb-stop" hidden>Stop</button>
+      <button type="button" id="eb-csv" hidden>Download CSV</button>
+      <label class="ei-hist">Upload file<input type="file" id="eb-file" accept=".csv,.txt,text/csv,text/plain" hidden></label>
+      <label class="ei-opt"><input type="checkbox" id="eb-breach"> Include breach check (sends every address to XposedOrNot)</label>
+    </div>
+    <p id="eb-note" aria-live="polite"></p>
+  </form>
+
+  <div id="eb-progress" aria-live="polite"></div>
+  <div id="eb-table"></div>
+  <div id="eb-detail"></div>
+</section>
+
 <section class="card" id="username-tool">
 <h2>Username intelligence</h2><p class="hint">Check whether public profile URLs respond on supported platforms. A reachable page does not prove account ownership.</p>
 <form id="username-form"><input id="username" maxlength="39" placeholder="Enter a username" required><button>Search username</button></form>
