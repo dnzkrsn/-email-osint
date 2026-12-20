@@ -154,7 +154,7 @@ def check_username_profiles(username):
     results = []
     for platform, template in USERNAME_PLATFORMS.items():
         url = template.format(urllib.parse.quote(username))
-        req = urllib.request.Request(url, headers={"User-Agent":"DxeSafeHome/2.0"})
+        req = urllib.request.Request(url, headers={"User-Agent":"Krypton/1.0"})
         try:
             with urllib.request.urlopen(req, timeout=6) as response:
                 results.append({"platform":platform,"status":"reachable","url":url,"http_status":response.status})
@@ -179,7 +179,7 @@ def ip_intelligence(raw_ip):
     # Approximate IP geolocation and network information; never an exact-device location.
     try:
         url = "https://ipwho.is/" + urllib.parse.quote(str(ip))
-        req = urllib.request.Request(url, headers={"User-Agent":"DxeIntelligence/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent":"Krypton/1.0"})
         with urllib.request.urlopen(req, timeout=8) as response:
             data = json.loads(response.read().decode())
         if data.get("success"):
@@ -200,7 +200,7 @@ def ip_intelligence(raw_ip):
 
     try:
         url = "https://rdap.org/ip/" + urllib.parse.quote(str(ip))
-        req = urllib.request.Request(url, headers={"User-Agent":"DxeIntelligence/1.0","Accept":"application/rdap+json"})
+        req = urllib.request.Request(url, headers={"User-Agent":"Krypton/1.0","Accept":"application/rdap+json"})
         with urllib.request.urlopen(req, timeout=8) as response:
             data = json.loads(response.read().decode())
         entities = []
@@ -232,7 +232,7 @@ def breach_check():
 
     url="https://api.xposedornot.com/v1/check-email/"+urllib.parse.quote(email,safe="")
     req=urllib.request.Request(url,headers={
-        "User-Agent":"Mozilla/5.0 (compatible; DxeIntelligence/1.0)",
+        "User-Agent":"Mozilla/5.0 (compatible; Krypton/1.0)",
         "Accept":"application/json"
     })
     try:
@@ -250,7 +250,7 @@ def breach_check():
                         "provider_status":e.code}),502
     except urllib.error.URLError as e:
         reason=getattr(e,"reason",None)
-        return jsonify({"error":"Dxe could not connect to XposedOrNot.",
+        return jsonify({"error":"Krypton could not connect to XposedOrNot.",
                         "provider_detail":str(reason)[:180]}),502
     except Exception as e:
         return jsonify({"error":"Unexpected breach-provider response.",
