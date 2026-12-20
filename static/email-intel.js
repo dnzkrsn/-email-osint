@@ -95,7 +95,7 @@
     const out = document.getElementById("ei-report");
     const histEl = document.getElementById("ei-history");
     const btn = form.querySelector("button[type=submit]");
-    const HKEY = "dxe_email_history";
+    const HKEY = "krypton_email_history";
 
     const loadHist = () => { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch { return []; } };
     const saveHist = (email) => {
@@ -232,7 +232,7 @@
         const s = r.report?.summary;
         return [r.email, s?.score ?? "", s?.verdict ?? "", s?.flags.join("; ") ?? "", s?.reasons.map((x) => x.reason).join("; ") ?? "", r.error ?? ""].map(csvCell).join(",");
       });
-      download("dxe-email-bulk-report.csv", [head.join(","), ...lines].join("\n"), "text/csv");
+      download("krypton-email-bulk-report.csv", [head.join(","), ...lines].join("\n"), "text/csv");
     });
 
     stopBtn.addEventListener("click", () => { stop = true; stopBtn.disabled = true; });
