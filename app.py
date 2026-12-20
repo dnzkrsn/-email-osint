@@ -243,6 +243,7 @@ def ai_analyze():
         from openai import OpenAI
     except ImportError:
         return jsonify({
+            "success": False,
             "error": "OpenAI package is not installed. Add openai to requirements.txt."
         }), 500
 
@@ -250,13 +251,17 @@ def ai_analyze():
 
     if not api_key:
         return jsonify({
+            "success": False,
             "error": "OPENAI_API_KEY is not configured on the server."
         }), 500
 
     data = request.get_json(silent=True) or {}
 
     if not data:
-        return jsonify({"error": "No investigation data supplied."}), 400
+        return jsonify({
+            "success": False,
+            "error": "No investigation data supplied."
+        }), 400
 
     # Only analyze information already collected by this application.
     allowed_data = {
@@ -310,23 +315,54 @@ def ai_analyze():
         client = OpenAI(api_key=api_key)
 
         response = client.responses.create(
-            model="gpt-5-mini",
+            model="gpt-5.4-mini",
             input=prompt
         )
 
+        analysis = getattr(response, "output_text", None)
+        if not analysis:
+            return jsonify({
+                "success": False,
+                "error": "OpenAI returned an empty analysis."
+            }), 502
+
         return jsonify({
             "success": True,
-            "analysis": response.output_text
+            "analysis": analysis
         })
 
     except Exception as e:
-        print("=== AI ANALYSIS ERROR ===", repr(e), flush=True)
+        status_code = getattr(e, "status_code", None)
+        error_type = getattr(e, "type", None)
+        print(
+            f"=== AI ANALYSIS ERROR === type={type(e).__name__} "
+            f"status={status_code or 'none'} code={error_type or 'none'}",
+            flush=True,
+        )
+
+        if status_code in (401, 403):
+            message = "OpenAI authentication failed. Check that OPENAI_API_KEY is valid."
+            http_status = 502
+        elif status_code == 429:
+            message = "OpenAI rate limit reached. Please wait a moment and try again."
+            http_status = 429
+        elif status_code == 404:
+            message = "The configured OpenAI model is unavailable. Please try again later."
+            http_status = 502
+        elif status_code == 400:
+            message = "OpenAI rejected the analysis request. Please try the check again."
+            http_status = 502
+        elif status_code and 500 <= status_code < 600:
+            message = "OpenAI is temporarily unavailable. Please try again later."
+            http_status = 502
+        else:
+            message = "AI analysis could not be completed. Please try again later."
+            http_status = 502
 
         return jsonify({
             "success": False,
-            "error": "AI analysis failed.",
-            "details": str(e)
-        }), 500
+            "error": message
+        }), http_status
 
 if __name__=="__main__":
     app.run(host="0.0.0.0",port=5000,debug=False)

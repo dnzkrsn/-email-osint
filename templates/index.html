@@ -108,7 +108,12 @@ async function runAI(d, button, report, errorBox) {
             body: JSON.stringify(d)
         });
 
-        const data = await r.json();
+        let data;
+        try {
+            data = await r.json();
+        } catch (_) {
+            throw Error("The AI service returned an invalid response.");
+        }
 
         if (!r.ok || !data.success) {
             throw Error(data.error || "AI analysis failed");
