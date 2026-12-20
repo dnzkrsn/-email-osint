@@ -25,7 +25,7 @@ from flask import Blueprint, jsonify, request
 email_bp = Blueprint("email_intel", __name__)
 
 HTTP_TIMEOUT = 6
-HEADERS = {"User-Agent": "DxeIntelligence/1.0 (public-source OSINT)"}
+HEADERS = {"User-Agent": "Krypton/1.0 (+https://email-osint-5sw4.onrender.com; public-source OSINT)", "Accept": "application/json"}
 
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 LOCAL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}$")
@@ -275,7 +275,7 @@ def check_breaches(email):
     try:
         r = requests.get(
             f"https://api.xposedornot.com/v1/check-email/{quote(email)}",
-            headers={"User-Agent": "Mozilla/5.0 (compatible; DxeIntelligence/1.0)", "Accept": "application/json"},
+            headers={"User-Agent": "Krypton/1.0 (+https://email-osint-5sw4.onrender.com)", "Accept": "application/json", "Accept": "application/json"},
             timeout=HTTP_TIMEOUT + 4,
         )
     except requests.RequestException:
@@ -284,7 +284,14 @@ def check_breaches(email):
     if r.status_code == 404:
         return _check("breach", "Breach exposure", "ok", [_item("Known breaches", "None found in indexed notifications", "ok")], "XposedOrNot")
     if r.status_code != 200:
-        return _check("breach", "Breach exposure", "warn", [_item("XposedOrNot", f"Lookup failed (HTTP {r.status_code})", "warn")], "XposedOrNot")
+        detail = (f"Provider denied this request (HTTP {r.status_code}). "
+                  "The public email endpoint is documented as unauthenticated; "
+                  "a 403 may indicate provider-side filtering of the hosting IP or request.")
+        items = [_item("XposedOrNot", detail, "warn",
+                       "https://github.com/XposedOrNot/XposedOrNot-API")]
+        items.append(_item("Manual provider check", "Open XposedOrNot", "info",
+                           "https://xposedornot.com/"))
+        return _check("breach", "Breach exposure", "warn", items, "XposedOrNot API")
 
     try:
         raw = r.json().get("breaches", [])
@@ -304,6 +311,33 @@ def check_breaches(email):
     return _check("breach", "Breach exposure", "bad" if len(names) >= 5 else "warn", items, "XposedOrNot", points)
 
 
+def check_social_search(email):
+    """Build public search-engine links; never infer private account registration."""
+    platforms = [
+        ("Instagram", "instagram.com"),
+        ("TikTok", "tiktok.com"),
+        ("Facebook", "facebook.com"),
+        ("X", "x.com"),
+        ("Reddit", "reddit.com"),
+        ("Discord", "discord.com"),
+        ("YouTube", "youtube.com"),
+        ("LinkedIn", "linkedin.com"),
+        ("GitHub", "github.com"),
+    ]
+    items = [
+        _item("How to interpret", "These are public search links, not confirmation that an account uses this email.", "info"),
+        _item("Exact email web search", "Open public search results", "info",
+              "https://www.google.com/search?q=" + quote('"' + email + '"')),
+    ]
+    for name, site in platforms:
+        query = 'site:' + site + ' "' + email + '"'
+        link = "https://www.google.com/search?q=" + quote(query)
+        items.append(_item(name, "Search public indexed pages (not verified)", "info", link))
+    items.append(_item("Confidence", "Unverified until a public page explicitly connects the email and profile.", "info"))
+    return _check("social", "Public social-account search", "info", items,
+                  "Google public web index")
+
+
 # -------------------------------------------------------------- aggregate
 def build_report(email, include_breaches=True):
     local, domain = email.rsplit("@", 1)
@@ -313,6 +347,7 @@ def build_report(email, include_breaches=True):
         "domain": lambda: check_domain_health(domain),
         "registration": lambda: check_registration(domain),
         "profile": lambda: check_public_profile(email),
+        "social": lambda: check_social_search(email),
     }
     if include_breaches:
         jobs["breach"] = lambda: check_breaches(email)
@@ -326,7 +361,7 @@ def build_report(email, include_breaches=True):
             except Exception:
                 results[k] = _check(k, k.title(), "warn", [_item("Error", "This check failed", "warn")], "-")
 
-    order = ["validity", "type", "domain", "registration", "profile", "breach"]
+    order = ["validity", "type", "domain", "registration", "profile", "social", "breach"]
     checks = [results[k] for k in order if k in results]
 
     reasons = [(p, why) for c in checks for p, why in c["points"]]
