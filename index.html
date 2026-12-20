@@ -27,7 +27,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#cbd5e1}det
 <div class="brand">DXE / INTELLIGENCE</div>
 <h1>Public-source investigation</h1>
 <p class="sub">Email, username and email-header checks using public information. No passwords, private-account access or private breach databases.</p>
-<nav><a href="#email-tool">Email lookup</a><a href="#username-tool">Username lookup</a><a href="#header-tool">Header analyzer</a></nav>
+<nav><a href="#email-tool">Email lookup</a><a href="#username-tool">Username lookup</a><a href="#ip-tool">IP intelligence</a><a href="#domain-tool">Domain lookup</a><a href="#header-tool">Header analyzer</a></nav>
 
 <section class="card" id="email-tool">
 <h2>Email investigation</h2><p class="hint">Check syntax, provider, DNS records, domain registration and public profile signals.</p>
@@ -41,7 +41,19 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#cbd5e1}det
 <div id="username-output" aria-live="polite"></div>
 </section>
 
-<section class="card" id="header-tool">
+
+<section class="card" id="ip-tool">
+<h2>IP intelligence</h2><p class="hint">Look up public IP network ownership, ASN and approximate geolocation. Results do not identify a person's exact location.</p>
+<form id="ip-form"><input id="ip" inputmode="url" placeholder="8.8.8.8 or IPv6 address" required><button>Investigate IP</button></form>
+<div id="ip-output" aria-live="polite"></div>
+</section>
+
+<section class="card" id="domain-tool">
+<h2>Standalone domain lookup</h2><p class="hint">Inspect DNS records and public domain registration information without entering an email address.</p>
+<form id="domain-form"><input id="domain" placeholder="example.com" required><button>Investigate domain</button></form>
+<div id="domain-output" aria-live="polite"></div>
+</section>
+\n<section class="card" id="header-tool">
 <h2>Email header analyzer</h2><p class="hint">Paste raw email headers to inspect routing hops and authentication results. Remove personal addresses or message content you do not want to share.</p>
 <textarea id="headers" placeholder="Paste raw email headers here…"></textarea>
 <button id="header-button" style="margin-top:12px">Analyze headers</button>
@@ -91,6 +103,28 @@ $("username-form").addEventListener("submit",async e=>{
   const d=await r.json();if(!r.ok)throw Error(d.error||"Username check failed");
   show("username-output",'<div class="grid">'+(d.results||[]).map(x=>'<div class="card"><div class="label">'+esc(x.platform)+'</div><div class="value '+(x.status==="reachable"?"ok":x.status==="not_found"?"bad":"muted")+'">'+esc(x.status.replace("_"," "))+'</div><div class="hint">HTTP '+esc(x.http_status??"unknown")+'</div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">Open public profile</a></div>').join("")+'</div><p class="hint">'+esc(d.note||"Reachability does not prove ownership.")+'</p>');
  }catch(err){show("username-output",errorCard(err.message))}
+});
+
+
+$("ip-form").addEventListener("submit",async e=>{
+ e.preventDefault();show("ip-output",'<div class="status">Looking up public IP information…</div>');
+ try{
+  const r=await fetch("/api/ip-check?ip="+encodeURIComponent($("ip").value.trim()));
+  const d=await r.json();if(!r.ok)throw Error(d.error||"IP lookup failed");
+  const g=d.geolocation||{},rd=d.rdap||{},s=g.security||{};
+  const rows=[["IP address",d.ip],["IP version",d.version],["City / region",[g.city,g.region].filter(Boolean).join(", ")],["Country",g.country],["ISP",g.isp],["Organization",g.organization],["ASN",g.asn],["Timezone",g.timezone],["Coordinates",g.latitude!=null&&g.longitude!=null?g.latitude+", "+g.longitude:null],["VPN / proxy / TOR",["vpn","proxy","tor"].filter(k=>s[k]===true).join(", ")||"Not flagged by provider"]];
+  show("ip-output",'<div class="card"><div class="grid">'+rows.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=="").map(x=>'<div><div class="label">'+esc(x[0])+'</div><div class="value">'+esc(x[1])+'</div></div>').join("")+'</div></div><div class="card"><div class="label">IP registration (RDAP)</div><div class="grid">'+[["Network name",rd.name],["Handle",rd.handle],["Range",(rd.start_address||"")+" – "+(rd.end_address||"")],["Country",rd.country],["Contacts",(rd.entities||[]).join(", ")],["Status",(rd.status||[]).join(", ")]].filter(x=>x[1]).map(x=>'<div><div class="label">'+esc(x[0])+'</div><div class="value">'+esc(x[1])+'</div></div>').join("")+'</div></div><p class="hint">'+esc(d.note||"")+'</p>');
+ }catch(err){show("ip-output",errorCard(err.message))}
+});
+
+$("domain-form").addEventListener("submit",async e=>{
+ e.preventDefault();show("domain-output",'<div class="status">Checking DNS and registration…</div>');
+ try{
+  const r=await fetch("/api/domain-check?domain="+encodeURIComponent($("domain").value.trim()));
+  const d=await r.json();if(!r.ok)throw Error(d.error||"Domain lookup failed");
+  const x=d.domain||{},rd=d.rdap||{};
+  show("domain-output",'<div class="card"><div class="grid">'+[["Domain",x.domain],["Resolves",x.resolves?"Yes":"No"],["Provider type",x.provider],["Disposable email domain",x.disposable?"Yes":"No"],["Registrar",(rd.registrar||[]).join(", ")||"Unknown"],["Created",rd.events?.registration||"Unknown"]].map(v=>'<div><div class="label">'+esc(v[0])+'</div><div class="value">'+esc(v[1])+'</div></div>').join("")+'</div></div><div class="card"><div class="label">DNS records</div>'+["mx","a","aaaa","txt","spf","dmarc"].map(k=>'<div class="value">'+esc(k.toUpperCase())+'</div>'+pills((x[k]||[]).map(v=>typeof v==="string"?v:(v.priority+" "+v.host)))).join("")+'</div><p class="hint">'+esc(d.note||"")+'</p>');
+ }catch(err){show("domain-output",errorCard(err.message))}
 });
 
 $("header-button").addEventListener("click",async()=>{
