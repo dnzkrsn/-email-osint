@@ -273,7 +273,11 @@ def check_public_profile(email):
 def check_breaches(email):
     items, points = [], []
     try:
-        r = requests.get(f"https://api.xposedornot.com/v1/check-email/{quote(email)}", headers=HEADERS, timeout=HTTP_TIMEOUT + 4)
+        r = requests.get(
+            f"https://api.xposedornot.com/v1/check-email/{quote(email)}",
+            headers={"User-Agent": "Mozilla/5.0 (compatible; DxeIntelligence/1.0)", "Accept": "application/json"},
+            timeout=HTTP_TIMEOUT + 4,
+        )
     except requests.RequestException:
         return _check("breach", "Breach exposure", "warn", [_item("XposedOrNot", "Service unreachable. Try again later", "warn")], "XposedOrNot")
 
@@ -371,10 +375,11 @@ def _limited(ip, limit=15, window=60):
 @email_bp.route("/api/email/report", methods=["POST"])
 def email_report():
     ip = (request.headers.get("X-Forwarded-For", request.remote_addr or "") or "").split(",")[0].strip()
-    if _limited(ip):
+    data = request.get_json(silent=True) or {}
+    bulk = bool(data.get("bulk"))
+    if _limited(f"{ip}:bulk" if bulk else ip, limit=60 if bulk else 15):
         return jsonify(error="Too many requests. Wait a minute and try again."), 429
 
-    data = request.get_json(silent=True) or {}
     email = str(data.get("email", "")).strip()
     if "@" not in email or len(email) > 254:
         return jsonify(error="Enter a valid email address, like person@example.com."), 400
