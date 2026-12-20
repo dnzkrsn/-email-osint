@@ -25,21 +25,16 @@ button{border:1px solid #c084fc;border-radius:12px;background:linear-gradient(11
 <body><div class="app-shell"><aside class="sidebar">
 <div class="brand"><span class="brand-mark">DXE</span><span>DXE<br>INTELLIGENCE</span></div>
 <div class="nav-label">Workspace</div><nav>
-<a class="active" href="#top">⌂　Dashboard</a><a href="#email-intel">✉　Email Intelligence</a><a href="#web-search-tool">⌕　Live Web Search</a><a href="#email-intel">⚠　Breach Intelligence</a><a href="#username-tool">◎　Username Search</a><a href="#domain-tool">◉　Domain Lookup</a><a href="#ip-tool">⌖　IP Intelligence</a><a href="#header-tool">▤　Header Analyzer</a></nav>
+<a class="active" href="#top">⌂　Dashboard</a><a href="#email-intel">✉　Email Intelligence</a><a href="#email-intel">⚠　Breach Intelligence</a><a href="#domain-tool">◉　Domain Lookup</a><a href="#ip-tool">⌖　IP Intelligence</a></nav>
 <div class="nav-label">Platform</div><a class="side-link" href="#tools">▣　Investigation Tools</a>
 <div class="sidebar-foot"><b>✦　Dxe Intelligence</b><span>Public-source OSINT platform</span></div></aside>
-<div class="workspace"><header class="topbar"><div class="top-search">⌕　 Quick search across email, username, domain and IP tools</div></header>
+<div class="workspace"><header class="topbar"><div class="top-search">⌕　 Email, domain and IP intelligence</div></header>
 <main id="top"><div class="hero"><div><div class="eyebrow">OSINT PLATFORM　/　OVERVIEW</div><h1>Intelligence <span>Dashboard</span></h1><p class="sub">Public-source analysis. Clear signals. One workspace.</p></div></div>
-<div class="module-strip" id="tools"><div class="module-chip"><strong>✉　Email</strong><span>Address intelligence</span></div><div class="module-chip"><strong>◎　Username</strong><span>Public profile checks</span></div><div class="module-chip"><strong>⚠　Breaches</strong><span>Known exposure checks</span></div><div class="module-chip"><strong>◉　Domain</strong><span>DNS & registration</span></div><div class="module-chip"><strong>⌖　IP</strong><span>Network intelligence</span></div><div class="module-chip"><strong>▤　Headers</strong><span>Mail route analysis</span></div></div>
+<div class="module-strip" id="tools"><div class="module-chip"><strong>✉　Email</strong><span>Address intelligence</span></div><div class="module-chip"><strong>◉　Domain</strong><span>DNS & registration</span></div><div class="module-chip"><strong>⌖　IP</strong><span>Network intelligence</span></div></div>
 
 
 
-<section class="card" id="web-search-tool">
-<h2>Free public web search</h2>
-<p class="hint">Search the public web for free using DuckDuckGo, Google or Bing. Results open on the provider's website; Dxe does not collect or store them.</p>
-<form id="web-search-form"><input id="web-search-query" maxlength="300" placeholder="Search the public web…" required><button>Search the web</button></form>
-<div id="web-search-output" aria-live="polite"></div>
-</section>
+
 
 <section id="email-intel" class="card">
   <h2>Email intelligence</h2>
@@ -80,11 +75,7 @@ button{border:1px solid #c084fc;border-radius:12px;background:linear-gradient(11
   <div id="eb-detail"></div>
 </section>
 
-<section class="card" id="username-tool">
-<h2>Username intelligence</h2><p class="hint">Check whether public profile URLs respond on supported platforms. A reachable page does not prove account ownership.</p>
-<form id="username-form"><input id="username" maxlength="39" placeholder="Enter a username" required><button>Search username</button></form>
-<div id="username-output" aria-live="polite"></div>
-</section>
+
 
 
 <section class="card" id="ip-tool">
@@ -98,12 +89,7 @@ button{border:1px solid #c084fc;border-radius:12px;background:linear-gradient(11
 <form id="domain-form"><input id="domain" placeholder="example.com" required><button>Investigate domain</button></form>
 <div id="domain-output" aria-live="polite"></div>
 </section>
-\n<section class="card" id="header-tool">
-<h2>Email header analyzer</h2><p class="hint">Paste raw email headers to inspect routing hops and authentication results. Remove personal addresses or message content you do not want to share.</p>
-<textarea id="headers" placeholder="Paste raw email headers here…"></textarea>
-<button id="header-button" style="margin-top:12px">Analyze headers</button>
-<div id="header-output" aria-live="polite"></div>
-</section>
+\n
 </main></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -111,16 +97,6 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const pills=a=>a&&a.length?a.map(x=>'<span class="pill">'+esc(typeof x==="string"?x:(x.host||JSON.stringify(x)))+'</span>').join(""):'<span class="muted">None found</span>';
 function show(id,html){$(id).innerHTML=html}
 function errorCard(e){return '<div class="status bad">'+esc(e)+'</div>'}
-
-$("username-form").addEventListener("submit",async e=>{
- e.preventDefault();show("username-output",'<div class="status">Checking public profile pages…</div>');
- try{
-  const r=await fetch("/api/username-check?username="+encodeURIComponent($("username").value.trim()));
-  const d=await r.json();if(!r.ok)throw Error(d.error||"Username check failed");
-  show("username-output",'<div class="grid">'+(d.results||[]).map(x=>'<div class="card"><div class="label">'+esc(x.platform)+'</div><div class="value '+(x.status==="reachable"?"ok":x.status==="not_found"?"bad":"muted")+'">'+esc(x.status.replace("_"," "))+'</div><div class="hint">HTTP '+esc(x.http_status??"unknown")+'</div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">Open public profile</a></div>').join("")+'</div><p class="hint">'+esc(d.note||"Reachability does not prove ownership.")+'</p>');
- }catch(err){show("username-output",errorCard(err.message))}
-});
-
 
 $("ip-form").addEventListener("submit",async e=>{
  e.preventDefault();show("ip-output",'<div class="status">Looking up public IP information…</div>');
@@ -144,33 +120,6 @@ $("domain-form").addEventListener("submit",async e=>{
 });
 
 
-$("web-search-form").addEventListener("submit",async e=>{
- e.preventDefault();
- const button=e.currentTarget.querySelector("button");
- button.disabled=true;
- show("web-search-output",'<div class="status">Preparing free search links…</div>');
- try{
-  const r=await fetch("/api/web-search?q="+encodeURIComponent($("web-search-query").value.trim()));
-  const d=await r.json();
-  if(!r.ok)throw Error(d.error||"Could not prepare search links");
-  const cards=(d.providers||[]).map(x=>'<div class="card"><strong>'+esc(x.name)+'</strong><p class="hint">'+esc(x.description)+'</p><a class="pill" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">Search '+esc(x.name)+' ↗</a></div>').join("");
-  show("web-search-output",'<p class="hint">Choose a search provider for: “'+esc(d.query)+'”</p><div class="grid">'+cards+'</div><p class="hint">'+esc(d.note||"")+'</p>');
- }catch(err){show("web-search-output",errorCard(err.message))}
- finally{button.disabled=false}
-});
-
-$("header-button").addEventListener("click",async()=>{
- const button=$("header-button");button.disabled=true;show("header-output",'<div class="status">Parsing headers…</div>');
- try{
-  const r=await fetch("/api/header-analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({headers:$("headers").value})});
-  const d=await r.json();if(!r.ok)throw Error(d.error||"Header analysis failed");
-  const fields=Object.entries(d.headers||{}).map(([k,v])=>'<div><div class="label">'+esc(k)+'</div><div class="value">'+esc(v)+'</div></div>').join("");
-  const auth=(d.authentication_results||[]).map(x=>'<div class="status">'+esc(x)+'</div>').join("")||'<p class="muted">No Authentication-Results headers found.</p>';
-  const hops=(d.received_hops||[]).map((x,i)=>'<div class="status"><b>Hop '+(i+1)+'</b><br>'+esc(x)+'</div>').join("")||'<p class="muted">No Received headers found.</p>';
-  show("header-output",'<div class="card"><div class="grid">'+fields+'</div></div><div class="card"><div class="label">Authentication results</div>'+auth+'</div><div class="card"><div class="label">Mail routing hops</div>'+hops+'</div><div class="card"><div class="label">Important limitations</div>'+(d.notes||[]).map(x=>'<p class="hint">• '+esc(x)+'</p>').join("")+'</div>');
- }catch(err){show("header-output",errorCard(err.message))}
- finally{button.disabled=false}
-});
 </script>
 <script src="{{ url_for('static', filename='email-intel.js') }}" defer></script>
 </body></html>
