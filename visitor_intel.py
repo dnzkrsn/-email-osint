@@ -12,6 +12,7 @@ from flask import Blueprint, current_app, jsonify, redirect, render_template, re
 visitor_bp = Blueprint("visitor_intel", __name__)
 _login_hits = {}
 _last_purge = 0
+_geo_cache = {}
 
 def _config():
     return {
@@ -74,7 +75,10 @@ def _client_ip():
     return request.remote_addr or "unknown"
 
 def _geo(ip):
-    # Approximate network geolocation only. This is not a precise device location.
+    # Cache approximate network geolocation so heartbeats do not repeatedly query the provider.
+    cached = _geo_cache.get(ip)
+    if cached and time.time() - cached[0] < 86400:
+        return cached[1]
     try:
         import ipaddress
         parsed = ipaddress.ip_address(ip)
@@ -84,14 +88,17 @@ def _geo(ip):
                                 headers={"User-Agent": "Krypton-Sentinel/1.0"})
         data = response.json()
         if response.ok and data.get("success"):
-            return {
+            result = {
                 "city": data.get("city"),
                 "region": data.get("region"),
                 "country": data.get("country"),
                 "isp": (data.get("connection") or {}).get("isp"),
             }
+            _geo_cache[ip] = (time.time(), result)
+            return result
     except Exception:
         pass
+    _geo_cache[ip] = (time.time(), {})
     return {}
 
 def _device(ua):
