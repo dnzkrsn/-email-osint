@@ -24,7 +24,7 @@
     } catch (_) {}
   }
   document.getElementById("sentinel-accept")?.addEventListener("click", () => {
-    localStorage.setItem(KEY,"accepted"); banner.hidden=true; send();
+    localStorage.setItem(KEY,"accepted"); banner.hidden=true; send(); setInterval(send,30000);
   });
   document.getElementById("sentinel-reject")?.addEventListener("click", () => {
     localStorage.setItem(KEY,"rejected"); banner.hidden=true;
