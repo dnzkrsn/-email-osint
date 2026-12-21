@@ -1,12 +1,21 @@
 from flask import Flask, request, jsonify, render_template
+import os, secrets
+from datetime import timedelta
+from werkzeug.middleware.proxy_fix import ProxyFix
 from email_validator import validate_email, EmailNotValidError
 from email.parser import Parser
 import hashlib, re, socket, urllib.request, urllib.parse, urllib.error, json, ipaddress
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SECURE=True, SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 from email_intel import email_bp
 app.register_blueprint(email_bp)
+
+from visitor_intel import visitor_bp
+app.register_blueprint(visitor_bp)
 
 DISPOSABLE_DOMAINS = {
     "10minutemail.com","guerrillamail.com","mailinator.com","tempmail.com",
