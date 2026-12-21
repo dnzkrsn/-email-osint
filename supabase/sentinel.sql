@@ -23,3 +23,8 @@ revoke all on table public.visitor_sessions from anon, authenticated;
 grant all on table public.visitor_sessions to service_role;
 create index if not exists visitor_sessions_last_seen_idx
   on public.visitor_sessions (last_seen desc);
+
+-- Preserve original first-seen timestamp on upsert updates.
+create or replace function public.preserve_visitor_first_seen() returns trigger language plpgsql as $$ begin new.first_seen := old.first_seen; return new; end; $$;
+drop trigger if exists visitor_sessions_preserve_first_seen on public.visitor_sessions;
+create trigger visitor_sessions_preserve_first_seen before update on public.visitor_sessions for each row execute function public.preserve_visitor_first_seen();
