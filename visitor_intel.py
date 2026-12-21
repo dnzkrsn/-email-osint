@@ -11,6 +11,7 @@ from flask import Blueprint, current_app, jsonify, redirect, render_template, re
 
 visitor_bp = Blueprint("visitor_intel", __name__)
 _login_hits = {}
+_last_purge = 0
 
 def _config():
     return {
@@ -52,6 +53,20 @@ def _rate_limited(ip):
     hits.append(now)
     _login_hits[ip] = hits
     return False
+
+def _purge_expired():
+    global _last_purge
+    now = time.time()
+    if now - _last_purge < 3600:
+        return
+    _last_purge = now
+    try:
+        from datetime import timedelta
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+        requests.delete(_table_url(), headers=_supabase_headers(),
+                        params={"last_seen": "lt." + cutoff}, timeout=8)
+    except Exception:
+        current_app.logger.exception("Sentinel retention cleanup failed")
 
 def _client_ip():
     # Render's proxy is handled by ProxyFix in app.py; do not trust arbitrary
@@ -129,6 +144,7 @@ def record_visitor():
     }
     record.update(_geo(ip))
     try:
+        _purge_expired()
         headers = _supabase_headers()
         response = requests.post(_table_url() + "?on_conflict=session_id",
                                  headers=headers, json=record, timeout=8)
@@ -183,6 +199,7 @@ def admin_dashboard():
 @_admin_required
 def admin_visitors():
     try:
+        _purge_expired()
         response = requests.get(
             _table_url(),
             headers=_supabase_headers(),
@@ -205,3 +222,9 @@ def admin_visitors():
     except Exception:
         current_app.logger.exception("Sentinel dashboard read failed")
         return jsonify({"error": "Visitor analytics is not configured"}), 503
+
+
+@visitor_bp.route("/privacy")
+def privacy_notice():
+    return render_template("sentinel_privacy.html",
+                           contact_email=os.environ.get("PRIVACY_CONTACT_EMAIL", "Not configured"))
